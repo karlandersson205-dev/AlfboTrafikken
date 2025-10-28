@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+
+<html lang="sv">
+
+<head>
+
+<meta charset="utf-8" />
+
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+
+<title>AlfboTrafiken</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+
+  :root{
+
+    --bg:#0c0c0f; --panel:#141418; --muted:#8a8fa3; --text:#e7e9ef; --accent:#0a84ff;
+
+    --bad:#ff5a5f; --good:#2ecc71; --warn:#ffb020; --border:#242632;
+
+  }
+
+  *{box-sizing:border-box}
+
+  html,body{height:100%}
+
+  body{margin:0;font:15px/1.45 -apple-system,system-ui,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text)}
+
+  header{padding:18px 16px 8px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#0d0f14,transparent 70%)}
+
+  h1{margin:0 0 6px;font-size:22px;letter-spacing:.3px}
+
+  .tabs{display:flex;gap:10px;flex-wrap:wrap}
+
+  .tab{padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:#0f1117;color:var(--muted);cursor:pointer;user-select:none}
+
+  .tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  main{padding:12px}
+
+  .grid{display:grid;grid-template-columns:1fr;gap:12px}
+
+  @media (min-width:880px){.grid{grid-template-columns:1.25fr .75fr}}
+
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+
+  .card h2{margin:0;padding:12px 14px;border-bottom:1px solid var(--border);font-size:16px}
+
+  .card .content{padding:12px 14px}
+
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+
+  label{font-size:12px;color:var(--muted)}
+
+  input,select,button,textarea{
+
+    background:#0f1117;border:1px solid var(--border);color:var(--text);
+
+    border-radius:10px;padding:10px 12px;font-size:14px
+
+  }
+
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent33,#0a84ff55);border-color:var(--accent)}
+
+  button{background:var(--accent);border-color:var(--accent);color:#fff;cursor:pointer}
+
+  button.ghost{background:#0f1117;color:var(--text);border-color:var(--border)}
+
+  button.bad{background:var(--bad);border-color:var(--bad)}
+
+  button.warn{background:var(--warn);border-color:var(--warn);color:#000}
+
+  .pill{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;background:#0f1117;border:1px solid var(--border);color:var(--muted);font-size:12px}
+
+  .muted{color:var(--muted)}
+
+  .ok{color:var(--good)}
+
+  .danger{color:var(--bad)}
+
+  #map{height:420px}
+
+  .list{display:flex;flex-direction:column;gap:8px}
+
+  .item{padding:10px;border:1px solid var(--border);border-radius:12px;background:#0f1117}
+
+  .item strong{display:block;margin-bottom:4px}
+
+  .flex{display:flex;gap:10px;align-items:center}
+
+  .space{flex:1}
+
+  .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#11161e;color:#fff;padding:10px 14px;border:1px solid #223045;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.2s}
+
+  .toast.show{opacity:1;pointer-events:auto}
+
+  .hl{background:#0e1521;padding:4px 8px;border-radius:8px;border:1px solid var(--border)}
+
+  .small{font-size:12px}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+  <h1>AlfboTrafiken</h1>
+
+  <div class="tabs">
+
+    <div class="tab active" data-view="resa">Resa (Karta)</div>
+
+    <div class="tab" data-view="avgangar">Avgångar</div>
+
+    <div class="tab" data-view="biljetter">Biljetter</div>
+
+    <div class="tab" data-view="kontroll">Busskontroll</div>
+
+    <div class="tab" data-view="install">Inställningar</div>
+
+  </div>
+
+</header>
+
+
+
+<main>
+
+  <div id="view-resa" class="grid">
+
+    <div class="card">
+
+      <h2>Karta</h2>
+
+      <div class="content">
+
+        <div id="map"></div>
+
+        <div class="row" style="margin-top:10px">
+
+          <span class="pill">Aktiv linje: <b id="pill-line">–</b></span>
+
+          <span class="pill">Nästa stopp: <b id="pill-next">–</b></span>
+
+          <span class="pill">ETA: <b id="pill-eta">–</b></span>
+
+          <span class="space"></span>
+
+          <button id="btn-checkin" class="ghost">Checka in vid station</button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="card">
+
+      <h2>Senaste körplan</h2>
+
+      <div class="content">
+
+        <div id="plan-preview" class="list small muted"></div>
+
+        <div class="row">
+
+          <button id="btn-pause" class="warn">Pausa</button>
+
+          <button id="btn-stop" class="bad">Avsluta rutt</button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <div id="view-avgangar" class="grid" style="display:none">
+
+    <div class="card">
+
+      <h2>Sök avgångar</h2>
+
+      <div class="content">
+
+        <div class="row">
+
+          <div class="space">
+
+            <label>Påstigande station</label>
+
+            <input id="dep-from" placeholder="Skriv stationsnamn">
+
+          </div>
+
+          <div class="space">
+
+            <label>Avstigning</label>
+
+            <input id="dep-to" placeholder="Skriv stationsnamn">
+
+          </div>
+
+        </div>
+
+        <div class="row">
+
+          <button id="btn-search">Visa tider</button>
+
+          <span class="muted small">Tar hänsyn till <span class="hl">aktiv rutt</span> om den finns.</span>
+
+        </div>
+
+        <div id="dep-results" class="list"></div>
+
+      </div>
+
+    </div>
+
+    <div class="card">
+
+      <h2>Tips</h2>
+
+      <div class="content small muted">
+
+        Om du har startat en rutt i <b>Busskontroll</b> räknas nästa ankomst för varje stopp ut med 2–4 min mellanrum beroende på din inställning.
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <div id="view-biljetter" style="display:none">
+
+    <div class="card">
+
+      <h2>Aktiv biljett</h2>
+
+      <div class="content">
+
+        <div id="ticket-active" class="item muted">Ingen aktiv biljett.</div>
+
+        <div class="row">
+
+          <select id="ticket-type">
+
+            <option value="30">Enkel (30 min)</option>
+
+            <option value="60">Enkel (60 min)</option>
+
+            <option value="1440">Dygn (24 h)</option>
+
+          </select>
+
+          <button id="buy-ticket">Köp biljett</button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="card">
+
+      <h2>Historik</h2>
+
+      <div class="content list" id="ticket-list"></div>
+
+    </div>
+
+  </div>
+
+
+
+  <div id="view-kontroll" style="display:none">
+
+    <div class="card">
+
+      <h2>Logga in – Busskontroll</h2>
+
+      <div class="content">
+
+        <div id="pin-area" class="row">
+
+          <input id="pin" inputmode="numeric" maxlength="4" placeholder="PIN (5001)" />
+
+          <button id="pin-ok">Lås upp</button>
+
+          <span class="muted small">Krävs en gång per session.</span>
+
+        </div>
+
+        <div id="control-area" style="display:none">
+
+          <div class="row">
+
+            <div>
+
+              <label>Välj linje att köra</label><br/>
+
+              <select id="drive-line">
+
+                <option value="501">501</option>
+
+                <option value="504">504</option>
+
+                <option value="151">151</option>
+
+                <option value="540">540</option>
+
+              </select>
+
+            </div>
+
+            <div>
+
+              <label>Start från hemmet kl</label><br/>
+
+              <input id="start-time" type="time">
+
+            </div>
+
+            <div>
+
+              <label>Minuter mellan stationer</label><br/>
+
+              <input id="hop-min" type="number" min="2" max="4" value="2" style="width:100px">
+
+            </div>
+
+          </div>
+
+          <div class="row">
+
+            <button id="start-route">Starta körning</button>
+
+            <button id="simulate-next" class="ghost">Hoppa till nästa (test)</button>
+
+          </div>
+
+          <div id="drive-status" class="small muted" style="margin-top:6px"></div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <div id="view-install" style="display:none">
+
+    <div class="card">
+
+      <h2>Lägg till / ändra stationer</h2>
+
+      <div class="content">
+
+        <div class="row">
+
+          <div class="space">
+
+            <label>Stationsnamn</label>
+
+            <input id="st-name" placeholder="Ex: Solna centrum">
+
+          </div>
+
+          <div class="space">
+
+            <label>Adress (geokodas)</label>
+
+            <input id="st-addr" placeholder="Ex: Solnavägen 1, Solna">
+
+          </div>
+
+          <div>
+
+            <label>Linje</label><br/>
+
+            <select id="st-line" style="width:120px">
+
+              <option value="501">501</option>
+
+              <option value="504">504</option>
+
+              <option value="151">151</option>
+
+              <option value="540">540</option>
+
+            </select>
+
+          </div>
+
+        </div>
+
+        <div class="row">
+
+          <button id="st-add">Spara station</button>
+
+          <button id="st-clear" class="ghost">Töm formulär</button>
+
+        </div>
+
+        <div id="st-list" class="list" style="margin-top:8px"></div>
+
+      </div>
+
+    </div>
+
+
+
+    <div class="card">
+
+      <h2>Data & säkerhet</h2>
+
+      <div class="content">
+
+        <div class="row">
+
+          <button id="export-data" class="ghost">Exportera data (JSON)</button>
+
+          <input id="import-file" type="file" accept="application/json" style="display:none">
+
+          <button id="import-data" class="ghost">Importera data</button>
+
+          <button id="reset-all" class="bad">Rensa allt</button>
+
+        </div>
+
+        <div class="small muted">Allt sparas lokalt på enheten.</div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</main>
+
+
+
+<div id="toast" class="toast"></div>
+
+
+
+<script>
+
+/* -------------------- Hjälpare & lagring -------------------- */
+
+const appVersion = 3; // bump när strukturen ändras
+
+const storeKey = 'alfbo.app.data.v' + appVersion;
+
+const $ = sel => document.querySelector(sel);
+
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+const toast = (msg) => {
+
+  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+
+  setTimeout(()=> el.classList.remove('show'), 1800);
+
+};
+
+const now = () => new Date();
+
+const pad2 = n => String(n).padStart(2,'0');
+
+
+
+let DB = JSON.parse(localStorage.getItem(storeKey) || 'null') || {
+
+  stations: [], // {id,name,address,lat,lng,line}
+
+  tickets: [],  // {id,type,validUntil,createdAt}
+
+  activeTicketId: null,
+
+  route: null,  // {line, order:[stationIds], startAtISO, hopMin, idx, state:'running|paused|stopped'}
+
+  home: null    // {lat,lng} (frivilligt i framtiden)
+
+};
+
+
+
+function save(){ localStorage.setItem(storeKey, JSON.stringify(DB)); }
+
+function migrateOld(){
+
+  // (plats för ev. migrering från äldre versioner)
+
+}
+
+migrateOld();
+
+
+
+/* -------------------- UI växling -------------------- */
+
+$$('.tab').forEach(t=>{
+
+  t.addEventListener('click', ()=>{
+
+    $$('.tab').forEach(x=>x.classList.remove('active')); t.classList.add('active');
+
+    const view = t.dataset.view;
+
+    ['resa','avgangar','biljetter','kontroll','install'].forEach(v=>{
+
+      $('#view-'+v).style.display = (v===view?'grid':'none');
+
+    });
+
+    if(view==='resa') setTimeout(()=>map.invalidateSize(), 150);
+
+    if(view==='biljetter') renderTickets();
+
+    if(view==='install') renderStations();
+
+  });
+
+});
+
+
+
+/* -------------------- Karta -------------------- */
+
+const map = L.map('map',{zoomControl:true, zoomSnap:.25}).setView([59.334, 18.07], 11);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+
+  maxZoom:19, attribution:'© OpenStreetMap'
+
+}).addTo(map);
+
+
+
+let markers = new Map(); // id => marker
+
+function drawMarkers(){
+
+  // rensa markers som saknas
+
+  for(const [id,m] of markers){ if(!DB.stations.find(s=>s.id===id)){ map.removeLayer(m); markers.delete(id); } }
+
+  // lägg/uppd
+
+  DB.stations.forEach(s=>{
+
+    if(!markers.has(s.id)){
+
+      const m = L.marker([s.lat,s.lng]).addTo(map).bindPopup(`<b>${s.name}</b><br>Linje ${s.line}`);
+
+      markers.set(s.id, m);
+
+    }else{
+
+      markers.get(s.id).setLatLng([s.lat,s.lng]).setPopupContent(`<b>${s.name}</b><br>Linje ${s.line}`);
+
+    }
+
+  });
+
+}
+
+drawMarkers();
+
+
+
+/* -------------------- Inställningar – stationer -------------------- */
+
+function renderStations(){
+
+  const box = $('#st-list'); box.innerHTML = '';
+
+  if(DB.stations.length===0){ box.innerHTML = `<div class="muted small">Inga stationer ännu.</div>`; return; }
+
+  DB.stations.forEach(s=>{
+
+    const el = document.createElement('div');
+
+    el.className = 'item';
+
+    el.innerHTML = `
+
+      <strong>${s.name}</strong>
+
+      <div class="small muted">Linje ${s.line} • ${s.address || '–'}</div>
+
+      <div class="row" style="margin-top:6px">
+
+        <span class="pill">Lat: ${s.lat.toFixed(5)}</span>
+
+        <span class="pill">Lng: ${s.lng.toFixed(5)}</span>
+
+        <span class="space"></span>
+
+        <button data-id="${s.id}" class="ghost edit">Redigera</button>
+
+        <button data-id="${s.id}" class="bad del">Ta bort</button>
+
+      </div>
+
+    `;
+
+    box.appendChild(el);
+
+  });
+
+  box.querySelectorAll('.del').forEach(b=>b.onclick = ()=>{
+
+    const id = b.dataset.id;
+
+    DB.stations = DB.stations.filter(x=>x.id!==id);
+
+    // ta bort ur ev. rutt
+
+    if(DB.route) DB.route.order = DB.route.order.filter(sid=>sid!==id);
+
+    save(); drawMarkers(); renderStations(); toast('Station borttagen');
+
+  });
+
+  box.querySelectorAll('.edit').forEach(b=>b.onclick = ()=>{
+
+    const s = DB.stations.find(x=>x.id===b.dataset.id);
+
+    if(!s) return;
+
+    $('#st-name').value = s.name;
+
+    $('#st-addr').value = s.address||'';
+
+    $('#st-line').value = s.line;
+
+  });
+
+}
+
+$('#st-clear').onclick = ()=>{ $('#st-name').value=''; $('#st-addr').value=''; };
+
+
+
+async function geocode(addr){
+
+  const url = 'https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(addr);
+
+  const res = await fetch(url,{headers:{'Accept-Language':'sv'}});
+
+  if(!res.ok) throw new Error('Geokodning misslyckades');
+
+  const data = await res.json();
+
+  if(!data.length) throw new Error('Adress hittades inte');
+
+  return {lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon)};
+
+}
+
+$('#st-add').onclick = async ()=>{
+
+  const name = $('#st-name').value.trim();
+
+  const addr = $('#st-addr').value.trim();
+
+  const line = $('#st-line').value;
+
+  if(!name || !addr){ toast('Skriv namn och adress'); return; }
+
+  try{
+
+    const {lat,lng} = await geocode(addr);
+
+    const id = 's_'+Math.random().toString(36).slice(2,9);
+
+    DB.stations.push({id,name,address:addr,lat,lng,line});
+
+    save(); drawMarkers(); renderStations();
+
+    $('#st-name').value=''; $('#st-addr').value='';
+
+    toast(`Sparade ${name} (linje ${line})`);
+
+    map.setView([lat,lng], 14);
+
+  }catch(e){ toast(e.message||'Fel vid geokodning'); }
+
+};
+
+
+
+/* -------------------- Export/Import/Reset -------------------- */
+
+$('#export-data').onclick = ()=>{
+
+  const blob = new Blob([JSON.stringify(DB,null,2)], {type:'application/json'});
+
+  const a = document.createElement('a');
+
+  a.href = URL.createObjectURL(blob); a.download = 'alfbo-data.json'; a.click();
+
+};
+
+$('#import-data').onclick = ()=> $('#import-file').click();
+
+$('#import-file').onchange = async (e)=>{
+
+  const f = e.target.files[0]; if(!f) return;
+
+  try{
+
+    const text = await f.text(); const data = JSON.parse(text);
+
+    if(!data.stations) throw 0;
+
+    DB = data; save(); drawMarkers(); renderStations();
+
+    toast('Data importerad');
+
+  }catch{ toast('Ogiltig fil'); }
+
+};
+
+$('#reset-all').onclick = ()=>{
+
+  if(!confirm('Rensa alla data?')) return;
+
+  localStorage.removeItem(storeKey); location.reload();
+
+};
+
+
+
+/* -------------------- Biljetter -------------------- */
+
+function renderTickets(){
+
+  const list = $('#ticket-list'); list.innerHTML = '';
+
+  DB.tickets.slice().reverse().forEach(t=>{
+
+    const valid = new Date(t.validUntil) > now();
+
+    const el = document.createElement('div');
+
+    el.className = 'item';
+
+    el.innerHTML = `<strong>Biljett ${t.type} min</strong>
+
+      <div class="small ${valid?'ok':'muted'}">Giltig till: ${new Date(t.validUntil).toLocaleString()}</div>`;
+
+    list.appendChild(el);
+
+  });
+
+  const active = DB.tickets.find(t=>t.id===DB.activeTicketId && new Date(t.validUntil)>now());
+
+  $('#ticket-active').innerHTML = active
+
+    ? `<strong>Giltig ${active.type} min</strong><div class="small ok">Gäller till ${new Date(active.validUntil).toLocaleString()}</div>`
+
+    : 'Ingen aktiv biljett.';
+
+}
+
+$('#buy-ticket').onclick = ()=>{
+
+  const mins = parseInt($('#ticket-type').value,10);
+
+  const id = 't_'+Math.random().toString(36).slice(2,9);
+
+  const validUntil = new Date(now().getTime()+mins*60000).toISOString();
+
+  DB.tickets.push({id,type:mins,validUntil,createdAt:now().toISOString()});
+
+  DB.activeTicketId = id; save(); renderTickets(); toast('Biljett köpt');
+
+};
+
+
+
+/* -------------------- Busskontroll -------------------- */
+
+const pinArea = $('#pin-area'), ctrl = $('#control-area');
+
+$('#pin-ok').onclick = ()=>{
+
+  if($('#pin').value==='5001'){ pinArea.style.display='none'; ctrl.style.display='block'; toast('Inloggad'); }
+
+  else toast('Fel PIN');
+
+};
+
+
+
+// ordning per linje hämtas från stationslistan (line match) i inlagd ordning
+
+function orderForLine(line){
+
+  return DB.stations.filter(s=>s.line===line).map(s=>s.id);
+
+}
+
+
+
+function startRoute(){
+
+  const line = $('#drive-line').value;
+
+  const hopMin = Math.max(2, Math.min(4, parseInt($('#hop-min').value||'2',10)));
+
+  const order = orderForLine(line);
+
+  if(order.length<2){ toast('Lägg minst 2 stationer på linjen i Inställningar'); return; }
+
+  const t = $('#start-time').value;
+
+  const start = t ? new Date(`${new Date().toISOString().slice(0,10)}T${t}:00`) : now();
+
+  DB.route = {line, order, startAtISO: start.toISOString(), hopMin, idx:0, state:'running'};
+
+  save(); updatePills(); buildPlanPreview(); focusMapOnCurrent();
+
+  toast(`Körplan startad för linje ${line}`);
+
+}
+
+$('#start-route').onclick = startRoute;
+
+
+
+$('#simulate-next').onclick = ()=>{ // test: hoppa fram ett stopp
+
+  if(!DB.route || DB.route.state!=='running') return;
+
+  DB.route.idx = Math.min(DB.route.order.length-1, DB.route.idx+1);
+
+  save(); updatePills(); buildPlanPreview(); focusMapOnCurrent(); toast('Hoppade till nästa (test)');
+
+};
+
+$('#btn-pause').onclick = ()=>{
+
+  if(!DB.route) return;
+
+  DB.route.state = (DB.route.state==='paused'?'running':'paused'); save();
+
+  toast(DB.route.state==='paused'?'Pausad':'Fortsätter'); updatePills();
+
+};
+
+$('#btn-stop').onclick = ()=>{ DB.route=null; save(); updatePills(); buildPlanPreview(); toast('Rutt avslutad'); };
+
+
+
+$('#btn-checkin').onclick = ()=>{
+
+  if(!DB.route || DB.route.state!=='running'){ toast('Ingen aktiv rutt'); return; }
+
+  DB.route.idx = Math.min(DB.route.order.length-1, DB.route.idx+1);
+
+  save(); updatePills(); buildPlanPreview(); focusMapOnCurrent(); toast('Incheckad – nästa stopp');
+
+};
+
+
+
+function etaForIndex(idx){
+
+  if(!DB.route) return null;
+
+  const start = new Date(DB.route.startAtISO).getTime();
+
+  const etaMs = start + (idx * DB.route.hopMin * 60000);
+
+  return new Date(etaMs);
+
+}
+
+function currentEta(){ return DB.route ? etaForIndex(DB.route.idx) : null; }
+
+
+
+function updatePills(){
+
+  $('#pill-line').textContent = DB.route ? DB.route.line : '–';
+
+  if(!DB.route){ $('#pill-next').textContent='–'; $('#pill-eta').textContent='–'; $('#drive-status').textContent=''; return; }
+
+  const nextId = DB.route.order[DB.route.idx] || null;
+
+  const s = DB.stations.find(x=>x.id===nextId);
+
+  $('#pill-next').textContent = s ? s.name : '–';
+
+  const eta = currentEta();
+
+  $('#pill-eta').textContent = eta ? `${pad2(eta.getHours())}:${pad2(eta.getMinutes())}` : '–';
+
+  $('#drive-status').innerHTML = DB.route.state==='paused'
+
+    ? `<span class="danger">Pausad</span>`
+
+    : `Kör <b>linje ${DB.route.line}</b>, <span class="muted">hop ${DB.route.hopMin} min</span>`;
+
+}
+
+function focusMapOnCurrent(){
+
+  if(!DB.route) return;
+
+  const id = DB.route.order[DB.route.idx]; const s = DB.stations.find(x=>x.id===id);
+
+  if(s){ map.setView([s.lat,s.lng], 14); markers.get(id)?.openPopup(); }
+
+}
+
+function buildPlanPreview(){
+
+  const box = $('#plan-preview'); box.innerHTML='';
+
+  if(!DB.route){ box.innerHTML = `<div class="small muted">Ingen aktiv körplan.</div>`; return; }
+
+  DB.route.order.forEach((sid,i)=>{
+
+    const s = DB.stations.find(x=>x.id===sid); if(!s) return;
+
+    const eta = etaForIndex(i);
+
+    const el = document.createElement('div');
+
+    el.className='item small';
+
+    el.innerHTML = `<div class="flex">
+
+      <strong>${s.name}</strong>
+
+      <span class="space"></span>
+
+      <span class="${i<DB.route.idx?'muted': i===DB.route.idx?'ok':'hl'}">${pad2(eta.getHours())}:${pad2(eta.getMinutes())}</span>
+
+    </div>`;
+
+    box.appendChild(el);
+
+  });
+
+}
+
+
+
+/* -------------------- Avgångar -------------------- */
+
+$('#btn-search').onclick = ()=>{
+
+  const from = $('#dep-from').value.trim().toLowerCase();
+
+  const to = $('#dep-to').value.trim().toLowerCase();
+
+  const out = $('#dep-results'); out.innerHTML='';
+
+
+
+  const sFrom = DB.stations.filter(s=>s.name.toLowerCase().includes(from));
+
+  const sTo   = DB.stations.filter(s=>s.name.toLowerCase().includes(to));
+
+
+
+  if(!sFrom.length || !sTo.length){ out.innerHTML = `<div class="muted">Hittade inte stationerna.</div>`; return; }
+
+
+
+  // om aktiv rutt: ta tider från körplan mellan from..to om samma linje
+
+  if(DB.route){
+
+    const line = DB.route.line;
+
+    const ord = DB.route.order;
+
+    const idxFrom = ord.findIndex(id=> sFrom.some(sf=>sf.id===id));
+
+    const idxTo = ord.findIndex(id=> sTo.some(st=>st.id===id));
+
+    if(idxFrom>-1 && idxTo>-1 && idxFrom<=idxTo){
+
+      const times = [];
+
+      for(let i=idxFrom;i<=idxTo;i++){
+
+        times.push({name: DB.stations.find(x=>x.id===ord[i]).name, eta: etaForIndex(i)});
+
+      }
+
+      out.innerHTML = times.map(t=>`
+
+        <div class="item">
+
+          <strong>${t.name}</strong>
+
+          <div class="small">Ankomst ~ <b>${pad2(t.eta.getHours())}:${pad2(t.eta.getMinutes())}</b></div>
+
+        </div>`).join('');
+
+      return;
+
+    }
+
+  }
+
+
+
+  // annars: föreslå “vart 10:e minut” från nu (enkel fallback)
+
+  const makeList = (label, list) => `
+
+    <div class="item">
+
+      <strong>${label}</strong>
+
+      <div class="small muted">${list.map(d=>pad2(d.getHours())+':'+pad2(d.getMinutes())).join(' · ')}</div>
+
+    </div>`;
+
+  const base = now();
+
+  const seq = Array.from({length:5},(_,i)=> new Date(base.getTime()+i*10*60000));
+
+  out.innerHTML = makeList(`Från ${sFrom[0].name}`, seq) + makeList(`Till ${sTo[0].name}`, seq.map(d=>new Date(d.getTime()+12*60000)));
+
+};
+
+
+
+/* -------------------- Init -------------------- */
+
+updatePills(); buildPlanPreview(); renderTickets(); renderStations();
+
+
+
+/* Auto-update ETA-pill var 15s */
+
+setInterval(()=>{ if(DB.route && DB.route.state==='running') updatePills(); }, 15000);
+
+</script>
+
+</body>
+
+</html>
+
+
+
+
